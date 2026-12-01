@@ -91,7 +91,7 @@ headers = {"Authorization": f"Bearer {TOKEN}"}
 params = {
     "model": "palatine_large_highspeed",  # или palatine_small
     "fast_inference": True,  # ускоренный режим (по умолчанию включён)
-    # "language": "ru",  # опционально: язык записи, отключает автоопределение
+    # "language": "ru",  # опционально для записи на русском
 }
 # Словарь терминов (названия, имена) — опционально, см. «Словарь терминов»:
 # data = {"dictionary": ["Palatine Speech", "Екатерина"]}
@@ -109,7 +109,10 @@ curl -X POST "https://api.palatine.ru/api/v1/transcribe/do_transcribe?model=pala
   </Tab>
 </Tabs>
 
-**Модель `palatine_large_ru_v1`** оптимизирована для распознавания русской речи. Выберите её в параметре `model`. Язык можно указать явно с помощью `language=ru`.
+**Модель `palatine_large_ru_v1`** оптимизирована для распознавания русской
+речи. Для неё используйте асинхронный `POST /api/v1/transcribe/do_transcribe`.
+В примере на Python укажите `"model": "palatine_large_ru_v1"` в `params`.
+Для записи на русском можно явно указать `language=ru`.
 
 ```bash
 curl -sS -X POST "https://api.palatine.ru/api/v1/transcribe/do_transcribe?model=palatine_large_ru_v1&language=ru" \
