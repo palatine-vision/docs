@@ -61,6 +61,7 @@
           {
             "group": "Technical information",
             "pages": [
+              "documentation/technical_information/api_availability",
               "documentation/technical_information/supported_languages",
               "documentation/technical_information/supported_files",
               "documentation/technical_information/polling_principles"
