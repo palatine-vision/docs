@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "aspen",
   "name": "Palatine Speech",
-  "description": "Документация Palatine Speech API: распознавание речи из аудио и видео, разметка говорящих, потоковая транскрибация по WebSocket, анализ тональности, конспекты и OpenAI-совместимый чат.",
+  "description": "Документация Palatine Speech API: синтез речи из текста, обычная и отложенная транскрипция, разметка говорящих, потоковая транскрибация по WebSocket, анализ тональности, конспекты и OpenAI-совместимый чат.",
   "colors": {
     "primary": "#350938",
     "light": "#EA4881",
@@ -44,8 +44,10 @@
             "group": "Quick start",
             "pages": [
               "documentation/quick_start/transcription",
+              "documentation/quick_start/deferred_transcription",
               "documentation/quick_start/dictionary",
               "documentation/quick_start/streaming",
+              "documentation/quick_start/speech_synthesis",
               "documentation/quick_start/sentiment_analyze",
               "documentation/quick_start/summarization",
               "documentation/quick_start/chat_completions",
