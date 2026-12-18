@@ -1,0 +1,80 @@
+---
+title: 'Синтез речи (TTS)'
+description: 'Озвучьте текст в WAV или потоке, выберите голос и проверьте стоимость по идентификатору операции.'
+---
+
+Озвучьте текст и получите WAV-файл или поток аудио.
+
+**1 ₽ за 1 000 символов.** Пробелы и пунктуация учитываются. Сумма округляется вверх до копейки за операцию. Например, 250 символов стоят 0,25 ₽.
+
+До 500 символов за операцию. На одном аккаунте одновременно можно озвучивать один текст.
+
+## Получить WAV
+
+Укажите [ключ API](https://speech.palatine.ru/dashboard/api-keys) в `PALATINE_API_KEY`. Создайте `REQUEST_ID` один раз для нового запроса и сохраните для повторов.
+
+```bash
+REQUEST_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
+```
+
+```bash
+curl --fail --silent --show-error -D speech-headers.txt -o speech.wav \
+  'https://api.palatine.ru/api/v1/audio/speech' \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: ${REQUEST_ID}" \
+  -d '{
+    "model": "palatine-tts-beta",
+    "voice": "palatine-male-1",
+    "input": "Добрый день!",
+    "response_format": "wav"
+  }'
+```
+
+Голоса — `palatine-male-1` (по умолчанию), `palatine-male-2`, `palatine-male-3`, `palatine-female-1`. Формат звука — моно, PCM 16 бит, 24 кГц.
+
+## Проверить оплату
+
+Сохраните значение `X-Operation-ID` из `speech-headers.txt` в `OPERATION_ID`.
+
+```bash
+curl --fail-with-body --silent --show-error \
+  "https://api.palatine.ru/api/v1/audio/operations/${OPERATION_ID}" \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}"
+```
+
+Перед синтезом сумма резервируется на балансе. Когда `billing_state` равен `settled`, проверьте `billing.state`. Значение `captured` означает списание, `released` — возврат резерва. Итоговая сумма указана в `billing.charged_amount`.
+
+Если файл не скачался, повторите тот же запрос с прежним `Idempotency-Key` в течение 15 минут после расчёта. Повторного списания не будет. Для потокового аудио повтор недоступен.
+
+## Потоковый синтез
+
+### HTTP
+
+Для потока PCM укажите `"response_format": "pcm"` и `"stream": true`. Для SSE добавьте `"stream_format": "sse"`. Декодируйте поле `audio` из base64 в событиях `audio.delta`. Если вместо `done` пришло `error` или соединение прервалось, проверьте состояние операции.
+
+### WebSocket
+
+Подключитесь к `wss://api.palatine.ru/api/v1/audio/speech/stream` с заголовком `Authorization: Bearer <API_KEY>` и подпротоколом `palatine.tts.v1`. После `session.ready` отправляйте сообщения с уникальным `event_id`.
+
+```json
+{"type":"utterance.start","event_id":"1","utterance_id":"greeting","max_characters":100}
+```
+
+Дождитесь `utterance.started` и отправьте следующие сообщения по отдельности.
+
+```json
+{"type":"text.append","event_id":"2","utterance_id":"greeting","text":"Добрый день!"}
+```
+
+```json
+{"type":"text.done","event_id":"3","utterance_id":"greeting"}
+```
+
+Декодируйте поле `audio` из base64 в событиях `audio.delta`. Конец реплики — `utterance.done`. Чтобы получить звук до окончания ввода, отправьте `text.flush`. Для отмены используйте `utterance.cancel`. При подтверждённой отмене до первого звука резерв возвращается. После начала выдачи возможна оплата принятого текста.
+
+## Ошибки
+
+- `402` — проверьте баланс и лимит расходов.
+- `409` — проверьте статус операции и совпадение параметров повтора.
+- `429` или `503` — повторите запрос с учётом `Retry-After`.
