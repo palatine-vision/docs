@@ -10,7 +10,7 @@ description: 'Выберите срок транскрипции коротко�
 | В течение суток | `deferred_variant=daily` | 0,13 ₽ |
 | В течение недели | `deferred_variant=weekly` | 0,05 ₽ |
 
-Срок отсчитывается от приёма файла. Без `deferred_variant` действует тариф по умолчанию. Оплата списывается один раз при выдаче текста. Оставьте достаточно средств на балансе.
+Срок отсчитывается от приёма файла. По умолчанию действует суточный тариф. Оплата списывается один раз при выдаче текста. Оставьте достаточно средств на балансе.
 
 - Один аудиофайл до 60 секунд и 4 МиБ.
 - Доступна базовая транскрипция без диаризации, раздельной обработки каналов, словаря и анализа разговора. Оставьте `fast_inference` включённым.
@@ -23,11 +23,41 @@ description: 'Выберите срок транскрипции коротко�
 
 Укажите [ключ API](https://speech.palatine.ru/dashboard/api-keys) в `PALATINE_API_KEY`. Создайте `REQUEST_ID` один раз для новой задачи.
 
+В примере выбран недельный тариф. Для суточного замените `weekly` на `daily`.
+
+<Tabs>
+  <Tab title="Python">
+Установите `requests` командой `python -m pip install requests`.
+
+```python
+import os
+import uuid
+
+import requests
+
+base = "https://api.palatine.ru/api/v1/transcribe"
+auth = {"Authorization": f"Bearer {os.environ['PALATINE_API_KEY']}"}
+request_id = str(uuid.uuid4())
+print("Idempotency-Key:", request_id, flush=True)
+
+with open("recording.wav", "rb") as audio:
+    response = requests.post(
+        f"{base}/do_transcribe",
+        headers={**auth, "Idempotency-Key": request_id},
+        params={"processing": "deferred", "deferred_variant": "weekly", "language": "ru"},
+        files={"file": audio},
+        timeout=120,
+    )
+response.raise_for_status()
+task = response.json()
+print("TASK_ID:", task["task_id"])
+print("Срок выполнения:", task["expires_at"])
+```
+  </Tab>
+  <Tab title="cURL">
 ```bash
 REQUEST_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
 ```
-
-В примере выбран недельный тариф. Для суточного укажите `deferred_variant=daily`.
 
 ```bash
 curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/transcribe/do_transcribe?processing=deferred&deferred_variant=weekly&language=ru' \
@@ -35,6 +65,8 @@ curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/tran
   -H "Idempotency-Key: ${REQUEST_ID}" \
   -F 'file=@recording.wav'
 ```
+  </Tab>
+</Tabs>
 
 Основные поля ответа HTTP 200 при создании задачи
 
@@ -49,13 +81,37 @@ curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/tran
 
 ## Получить текст
 
-Сохраните `task_id` в `TASK_ID` и проверяйте статус задачи. Поле `expires_at` указывает, когда истекает срок выполнения.
+Сохраните `task_id` в переменной окружения `TASK_ID`. Для проверки повторяйте только запрос статуса. Постепенно увеличивайте интервал между проверками. Поле `expires_at` указывает, когда истекает срок выполнения.
 
+<Tabs>
+  <Tab title="Python">
+```python
+import os
+
+import requests
+
+task_id = os.environ["TASK_ID"]
+response = requests.get(
+    f"https://api.palatine.ru/api/v1/transcribe/task_status/{task_id}",
+    headers={"Authorization": f"Bearer {os.environ['PALATINE_API_KEY']}"},
+    timeout=30,
+)
+response.raise_for_status()
+result = response.json()
+if result["status"] == "success":
+    print(result["data"]["text"])
+else:
+    print(result["status"])
+```
+  </Tab>
+  <Tab title="cURL">
 ```bash
 curl --fail-with-body --silent --show-error \
   "https://api.palatine.ru/api/v1/transcribe/task_status/${TASK_ID}" \
   -H "Authorization: Bearer ${PALATINE_API_KEY}"
 ```
+  </Tab>
+</Tabs>
 
 - `pending` — текст ещё недоступен. Повторите только запрос статуса позже.
 - `success` — сохраните расшифровку из `data.text`.
