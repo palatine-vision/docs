@@ -27,10 +27,10 @@ description: 'Выберите срок транскрипции коротко�
 REQUEST_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
 ```
 
-Необязательный параметр `max_balance_charge` ограничивает стоимость файла в рублях. В примере выбран недельный тариф с лимитом 5 копеек. Для суточного замените `weekly` на `daily` и укажите `max_balance_charge=0.13`.
+В примере выбран недельный тариф. Для суточного укажите `deferred_variant=daily`.
 
 ```bash
-curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/transcribe/do_transcribe?processing=deferred&deferred_variant=weekly&language=ru&max_balance_charge=0.05' \
+curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/transcribe/do_transcribe?processing=deferred&deferred_variant=weekly&language=ru' \
   -H "Authorization: Bearer ${PALATINE_API_KEY}" \
   -H "Idempotency-Key: ${REQUEST_ID}" \
   -F 'file=@recording.wav'
@@ -69,7 +69,7 @@ curl --fail-with-body --silent --show-error \
 
 ## Ошибки
 
-- `402` — проверьте баланс и `max_balance_charge`.
+- `402` — проверьте баланс.
 - `403` — проверьте доступ к отложенной транскрипции.
 - `409` — при повторе сверяйте параметры исходного запроса. Если загрузка ещё идёт или отмена временно недоступна, повторите попытку позже.
 - `413` или `422` — проверьте размер, длительность и формат записи, параметры запроса.
