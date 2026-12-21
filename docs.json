@@ -48,6 +48,7 @@
               "documentation/quick_start/dictionary",
               "documentation/quick_start/streaming",
               "documentation/quick_start/speech_synthesis",
+              "documentation/quick_start/voice_cloning",
               "documentation/quick_start/sentiment_analyze",
               "documentation/quick_start/summarization",
               "documentation/quick_start/chat_completions",
