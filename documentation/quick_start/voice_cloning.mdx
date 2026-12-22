@@ -3,6 +3,10 @@ title: 'Клонирование голоса'
 description: 'Озвучьте новый текст голосом из короткой записи и сохраните результат в WAV.'
 ---
 
+<Note>
+  Для клонирования нужен отдельный доступ. Пока он не подключён, выберите [готовый голос](/documentation/quick_start/speech_synthesis).
+</Note>
+
 Передайте образец голоса и его точную расшифровку вместе с текстом для озвучивания. Оплачивается только новый текст в `input` по [тарифу синтеза речи](/documentation/quick_start/speech_synthesis).
 
 <Warning>
@@ -19,7 +23,7 @@ description: 'Озвучьте новый текст голосом из кор�
 
 ## Получить WAV
 
-Сохраните [ключ API](https://speech.palatine.ru/dashboard/api-keys) в переменной окружения `PALATINE_API_KEY`. Для этого режима нужен доступ к клонированию голоса.
+Сохраните [ключ API](https://speech.palatine.ru/dashboard/api-keys) в переменной окружения `PALATINE_API_KEY`.
 
 Используйте `POST /api/v1/audio/speech` с заголовком `Content-Type: application/vnd.palatine.voice-clone+json`. Вместо `voice` передайте объект `reference`. В `wav_base64` поместите весь WAV-файл в base64 без префикса `data:`. Размер тела запроса — до 660 КиБ.
 
