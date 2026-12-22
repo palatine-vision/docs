@@ -44,6 +44,7 @@
             "group": "Quick start",
             "pages": [
               "documentation/quick_start/transcription",
+              "documentation/quick_start/media_links",
               "documentation/quick_start/deferred_transcription",
               "documentation/quick_start/dictionary",
               "documentation/quick_start/streaming",

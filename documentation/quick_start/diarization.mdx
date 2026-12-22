@@ -82,8 +82,9 @@ curl "https://api.palatine.ru/api/v1/diarization/task_status/<task_id>" \
   </Step>
 </Steps>
 
-Файл по ссылке (pre-signed S3 и т.п.) — те же параметры на `/diarization/do_diarize_by_url`
-(передайте `source_url` в теле запроса).
+Для [записи по ссылке](/documentation/quick_start/media_links) используйте
+`/diarization/do_diarize_by_url`. Укажите ссылку на файл или видео в `source_url`.
+Сервис определит тип ссылки автоматически. Параметры модели передайте в строке запроса.
 
 ## Текст и метки говорящих
 
