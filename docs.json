@@ -78,6 +78,8 @@
             "group": "Transcribe polling API",
             "pages": [
               "api-reference/transcribe-polling-api/transcribe",
+              "api-reference/transcribe-polling-api/transcribe-by-url",
+              "api-reference/transcribe-polling-api/limits",
               "api-reference/transcribe-polling-api/download-as-file",
               "api-reference/transcribe-polling-api/task-done",
               "api-reference/transcribe-polling-api/task-status"
@@ -90,9 +92,17 @@
             ]
           },
           {
+            "group": "Speech synthesis",
+            "pages": [
+              "api-reference/speech-synthesis/speech",
+              "api-reference/speech-synthesis/operation"
+            ]
+          },
+          {
             "group": "Diarization polling API",
             "pages": [
               "api-reference/diarization-polling-api/diarize",
+              "api-reference/diarization-polling-api/diarize-by-url",
               "api-reference/diarization-polling-api/task-done",
               "api-reference/diarization-polling-api/task-status"
             ]
@@ -119,6 +129,12 @@
             "pages": [
               "api-reference/chat-completions/list-models",
               "api-reference/chat-completions/chat-completions"
+            ]
+          },
+          {
+            "group": "Profanity filter",
+            "pages": [
+              "api-reference/profanity/filter"
             ]
           },
           {
