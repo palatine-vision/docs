@@ -7,7 +7,7 @@ description: 'Быстрый старт: отправка аудио и виде
 Поддерживаются такие задачи, как перевод аудио и видео в текст с таймкодами (транскрибация), а так же
 сегментация по спикерам (диаризация), создание субтитров в формате SRT и VTT.
 
-Для записей до 60 секунд с выдачей текста через несколько часов используйте [отложенную транскрипцию](/documentation/quick_start/deferred_transcription). Чтобы озвучить готовый текст, используйте [синтез речи](/documentation/quick_start/speech_synthesis).
+Для записей до 60 секунд со сроком выполнения до суток или недели используйте [отложенную транскрипцию](/documentation/quick_start/deferred_transcription). Чтобы озвучить готовый текст, используйте [синтез речи](/documentation/quick_start/speech_synthesis).
 
 <Steps>
   <Step title="Загрузка файла">POST /do_transcribe — отправьте аудио/видео файл</Step>
@@ -215,7 +215,7 @@ curl "https://api.palatine.ru/api/v1/transcribe/task_status/{task_id}?response_f
 Пример успешного ответа:
 ```json
 {
-  "id": "ea7040ab-edbf-407f-9123-dc8033185a08",
+  "id": "00000000-0000-4000-8000-000000000004",
   "created_at": "2025-08-26T20:47:17.856937Z",
   "data": {
     "duration": 16.431,

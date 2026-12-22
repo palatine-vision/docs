@@ -5,14 +5,54 @@ description: 'Озвучьте текст в WAV или потоке, выбер
 
 Озвучьте текст и получите WAV-файл или поток аудио.
 
+Если у вас есть доступ к синтезу по образцу, воспользуйтесь [руководством по клонированию голоса](/documentation/quick_start/voice_cloning).
+
 **1 ₽ за 1 000 символов.** Пробелы и пунктуация учитываются. Сумма округляется вверх до копейки за операцию. Например, 250 символов стоят 0,25 ₽.
 
 До 500 символов за операцию. На одном аккаунте одновременно можно озвучивать один текст.
 
 ## Получить WAV
 
-Укажите [ключ API](https://speech.palatine.ru/dashboard/api-keys) в `PALATINE_API_KEY`. Создайте `REQUEST_ID` один раз для нового запроса и сохраните для повторов.
+Сохраните [ключ API](https://speech.palatine.ru/dashboard/api-keys) в переменной окружения `PALATINE_API_KEY`. Для Python установите `requests` командой `python -m pip install requests`.
 
+Для каждого нового запроса создайте уникальный `Idempotency-Key`. Сохраните его до отправки, чтобы повторить запрос при обрыве связи. При высокой нагрузке ответ может занять несколько минут. Установите тайм-аут чтения не менее 780 секунд.
+
+<Tabs>
+  <Tab title="Python">
+```python
+import os
+import uuid
+from pathlib import Path
+
+import requests
+
+base = "https://api.palatine.ru/api/v1/audio"
+auth = {"Authorization": f"Bearer {os.environ['PALATINE_API_KEY']}"}
+# Для повтора подставьте прежний ключ вместо str(uuid.uuid4()).
+request_id = str(uuid.uuid4())
+print("Idempotency-Key:", request_id, flush=True)
+
+response = requests.post(
+    f"{base}/speech",
+    headers={**auth, "Idempotency-Key": request_id},
+    json={
+        "model": "palatine-tts-beta",
+        "voice": "palatine-male-1",
+        "input": "Добрый день!",
+        "response_format": "wav",
+    },
+    timeout=(10, 780),
+)
+response.raise_for_status()
+path = Path("speech.wav")
+path.write_bytes(response.content)
+print("Аудио сохранено в", path)
+
+operation_id = response.headers["X-Operation-ID"]
+print("X-Operation-ID:", operation_id)
+```
+  </Tab>
+  <Tab title="cURL">
 ```bash
 REQUEST_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
 ```
@@ -30,11 +70,24 @@ curl --fail --silent --show-error -D speech-headers.txt -o speech.wav \
     "response_format": "wav"
   }'
 ```
+  </Tab>
+</Tabs>
 
 Голоса — `palatine-male-1` (по умолчанию), `palatine-male-2`, `palatine-male-3`, `palatine-female-1`. Формат звука — моно, PCM 16 бит, 24 кГц.
 
 ## Проверить оплату
 
+<Tabs>
+  <Tab title="Python">
+Выполните в том же скрипте после сохранения WAV.
+
+```python
+status = requests.get(f"{base}/operations/{operation_id}", headers=auth, timeout=30)
+status.raise_for_status()
+print(status.json())
+```
+  </Tab>
+  <Tab title="cURL">
 Сохраните значение `X-Operation-ID` из `speech-headers.txt` в `OPERATION_ID`.
 
 ```bash
@@ -42,6 +95,8 @@ curl --fail-with-body --silent --show-error \
   "https://api.palatine.ru/api/v1/audio/operations/${OPERATION_ID}" \
   -H "Authorization: Bearer ${PALATINE_API_KEY}"
 ```
+  </Tab>
+</Tabs>
 
 Перед синтезом сумма резервируется на балансе. Когда `billing_state` равен `settled`, проверьте `billing.state`. Значение `captured` означает списание, `released` — возврат резерва. Итоговая сумма указана в `billing.charged_amount`.
 
@@ -52,6 +107,28 @@ curl --fail-with-body --silent --show-error \
 ### HTTP
 
 Для потока PCM укажите `"response_format": "pcm"` и `"stream": true`. Для SSE добавьте `"stream_format": "sse"`. Декодируйте поле `audio` из base64 в событиях `audio.delta`. Если вместо `done` пришло `error` или соединение прервалось, проверьте состояние операции.
+
+Пример сохранения потока PCM без заголовка WAV. Используйте `base` и `auth` из примера выше. Это отдельный платный запрос.
+
+```python
+with requests.post(
+    f"{base}/speech",
+    headers=auth,
+    json={
+        "model": "palatine-tts-beta",
+        "input": "Добрый день!",
+        "response_format": "pcm",
+        "stream": True,
+    },
+    stream=True,
+    timeout=(10, 780),
+) as response:
+    response.raise_for_status()
+    print("X-Operation-ID:", response.headers["X-Operation-ID"])
+    with open("speech.pcm", "wb") as audio:
+        for chunk in response.iter_content(chunk_size=4096):
+            audio.write(chunk)
+```
 
 ### WebSocket
 

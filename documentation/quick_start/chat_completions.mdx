@@ -117,22 +117,15 @@ curl "https://api.palatine.ru/api/llm/v1/models" \
   </Tab>
 </Tabs>
 
-Пример ответа:
+Фрагмент ответа. Используйте значение `id` из списка доступных моделей.
+
 ```json
 {
   "object": "list",
   "data": [
     {
       "id": "palatine:m",
-      "object": "model",
-      "created": 1700000000,
-      "owned_by": "library"
-    },
-    {
-      "id": "palatine:32b",
-      "object": "model",
-      "created": 1700000000,
-      "owned_by": "library"
+      "object": "model"
     }
   ]
 }

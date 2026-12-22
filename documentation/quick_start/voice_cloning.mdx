@@ -1,0 +1,115 @@
+---
+title: 'Клонирование голоса'
+description: 'Озвучьте новый текст голосом из короткой записи и сохраните результат в WAV.'
+---
+
+<Note>
+  Для клонирования нужен отдельный доступ. Пока он не подключён, выберите [готовый голос](/documentation/quick_start/speech_synthesis).
+</Note>
+
+Передайте образец голоса и его точную расшифровку вместе с текстом для озвучивания. Оплачивается только новый текст в `input` по [тарифу синтеза речи](/documentation/quick_start/speech_synthesis).
+
+<Warning>
+  Используйте свой голос или получите разрешение владельца голоса. Указывая `consent: true`, вы подтверждаете право использовать запись.
+</Warning>
+
+## Подготовить образец
+
+Запишите одну фразу и сохраните её в `sample.wav`. Например, произнесите «Добрый день! Сегодня я записываю образец своего голоса». Если записали другую фразу, замените значение `transcript` в примере.
+
+- WAV без сжатия, моно, PCM 16 бит, 16 или 24 кГц, от 3 до 10 секунд.
+- `transcript` — точная расшифровка образца в одну строку, до 250 символов.
+- `input` — текст, который нужно озвучить, до 500 символов.
+
+## Получить WAV
+
+Сохраните [ключ API](https://speech.palatine.ru/dashboard/api-keys) в переменной окружения `PALATINE_API_KEY`.
+
+Используйте `POST /api/v1/audio/speech` с заголовком `Content-Type: application/vnd.palatine.voice-clone+json`. Вместо `voice` передайте объект `reference`. В `wav_base64` поместите весь WAV-файл в base64 без префикса `data:`. Размер тела запроса — до 660 КиБ.
+
+<Tabs>
+  <Tab title="Python">
+Установите `requests` командой `python -m pip install requests`.
+
+```python
+import base64
+import os
+import uuid
+from pathlib import Path
+
+import requests
+
+base = "https://api.palatine.ru/api/v1/audio"
+auth = {"Authorization": f"Bearer {os.environ['PALATINE_API_KEY']}"}
+sample = Path("sample.wav").read_bytes()
+request_id = str(uuid.uuid4())
+print("Idempotency-Key:", request_id, flush=True)
+
+response = requests.post(
+    f"{base}/speech",
+    headers={
+        **auth,
+        "Content-Type": "application/vnd.palatine.voice-clone+json",
+        "Idempotency-Key": request_id,
+    },
+    json={
+        "model": "palatine-tts-beta",
+        "input": "Ваш заказ готов. Спасибо за покупку!",
+        "reference": {
+            "wav_base64": base64.b64encode(sample).decode("ascii"),
+            "transcript": "Добрый день! Сегодня я записываю образец своего голоса.",
+            "consent": True,
+        },
+        "response_format": "wav",
+    },
+    timeout=(10, 780),
+)
+response.raise_for_status()
+Path("speech.wav").write_bytes(response.content)
+operation_id = response.headers["X-Operation-ID"]
+print("X-Operation-ID:", operation_id)
+```
+  </Tab>
+  <Tab title="cURL">
+Для сборки JSON понадобятся Python 3 и Bash.
+
+```bash
+set -o pipefail
+REQUEST_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
+echo "Idempotency-Key: $REQUEST_ID"
+
+python3 - <<'PY' | curl --fail --silent --show-error \
+  -D speech-headers.txt -o speech.wav \
+  'https://api.palatine.ru/api/v1/audio/speech' \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+  -H 'Content-Type: application/vnd.palatine.voice-clone+json' \
+  -H "Idempotency-Key: ${REQUEST_ID}" --data-binary @-
+import base64
+import json
+from pathlib import Path
+
+print(json.dumps({
+    "model": "palatine-tts-beta",
+    "input": "Ваш заказ готов. Спасибо за покупку!",
+    "reference": {
+        "wav_base64": base64.b64encode(Path("sample.wav").read_bytes()).decode("ascii"),
+        "transcript": "Добрый день! Сегодня я записываю образец своего голоса.",
+        "consent": True,
+    },
+    "response_format": "wav",
+}))
+PY
+```
+
+Идентификатор операции находится в заголовке `X-Operation-ID` в файле `speech-headers.txt`.
+  </Tab>
+</Tabs>
+
+Откройте `speech.wav` и [проверьте оплату](/documentation/quick_start/speech_synthesis#проверить-оплату) по идентификатору операции.
+
+## Повтор и ограничения
+
+- При каждом запросе передавайте образец и его расшифровку. Профиль голоса не создаётся.
+- Если WAV не скачался, повторите тот же запрос с сохранённым `Idempotency-Key` в течение 15 минут после расчёта. При изменении записи, расшифровки или текста создайте новый ключ.
+- Для [потокового синтеза по HTTP](/documentation/quick_start/speech_synthesis#http) доступны PCM и SSE. В WebSocket можно выбрать только готовый голос.
+- При `403` проверьте доступ к клонированию. При `400` или `422` проверьте формат записи, расшифровку, согласие и отсутствие `voice`. При `413` уменьшите размер записи.
