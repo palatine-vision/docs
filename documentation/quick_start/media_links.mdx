@@ -1,0 +1,91 @@
+---
+title: 'Транскрибация по ссылке'
+description: 'Передайте ссылку на файл в S3 или публичное видео и получите текст или разметку говорящих.'
+---
+
+Если запись уже доступна по HTTPS, передайте её адрес в `source_url`. Сервис скачает запись в фоне. Для видео на площадке он извлечёт звуковую дорожку.
+
+| Источник | Что передать в `source_type` |
+| --- | --- |
+| Прямая ссылка на аудио или видео, включая подписанную ссылку S3 | `file` или пропустите поле |
+| Публичное видео VK Видео, YouTube, Rutube или TikTok | `platform` |
+
+## Отправить ссылку на файл
+
+Задайте переменные окружения `PALATINE_API_KEY` ([ключ API](https://speech.palatine.ru/dashboard/api-keys)) и `SOURCE_URL` (ссылка на файл). В Bash используйте `export`. Для закрытого объекта S3 создайте подписанную ссылку на чтение методом `GET`. Срока её действия должно хватить на ожидание в очереди и скачивание.
+
+Сохраните параметры подписи без изменений. Не публикуйте подписанную ссылку и не записывайте её в логи.
+
+<Tabs>
+  <Tab title="Python">
+Установите `requests` командой `python -m pip install requests`.
+
+```python
+import os
+
+import requests
+
+response = requests.post(
+    "https://api.palatine.ru/api/v1/transcribe/do_transcribe_by_url",
+    headers={"Authorization": f"Bearer {os.environ['PALATINE_API_KEY']}"},
+    json={"source_url": os.environ["SOURCE_URL"], "language": "ru"},
+    timeout=30,
+)
+response.raise_for_status()
+print(response.json()["task_id"])
+```
+  </Tab>
+  <Tab title="cURL">
+Для сборки JSON понадобится `jq`.
+
+```bash
+jq -n '{source_url: env.SOURCE_URL, language: "ru"}' | \
+  curl --fail-with-body --silent --show-error 'https://api.palatine.ru/api/v1/transcribe/do_transcribe_by_url' \
+    -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+    -H 'Content-Type: application/json' --data-binary @-
+```
+  </Tab>
+</Tabs>
+
+Если у файла нет расширения или хранилище отдаёт неверный тип содержимого, добавьте в JSON `"filename_hint": "meeting.mp3"` и `"mime_hint": "audio/mpeg"`, указав имя и тип своего файла.
+
+## Отправить ссылку на видео
+
+В том же запросе укажите `source_type` и ссылку на одно общедоступное видео. Замените адрес в примере ссылкой на своё видео.
+
+```json
+{
+  "source_type": "platform",
+  "source_url": "https://vkvideo.ru/video-123_456",
+  "language": "ru"
+}
+```
+
+Закрытые записи и незавершённые трансляции не поддерживаются. Площадка может ограничить скачивание даже для видео, которое открывается в браузере. Если загрузка с площадок недоступна для аккаунта, API вернёт `403`. В этом случае можно передать прямую ссылку на файл.
+
+## Получить текст
+
+[Метод транскрибации по ссылке](/api-reference/transcribe-polling-api/transcribe-by-url) возвращает идентификатор задачи. Пример ответа HTTP 200
+
+```json
+{
+  "status": "scheduled",
+  "task_id": "d75c39c9-b175-4e31-8da5-dad42d3063ae"
+}
+```
+
+Сохраните `task_id` в `TASK_ID` и запросите статус.
+
+```bash
+curl --fail-with-body --silent --show-error \
+  "https://api.palatine.ru/api/v1/transcribe/task_status/${TASK_ID}" \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}"
+```
+
+- `pending` — повторите запрос статуса через несколько секунд.
+- `success` — сохраните текст из `data.text`. Затем [завершите задачу](/api-reference/transcribe-polling-api/task-done).
+- `error` — проверьте сообщение задачи, доступность записи, срок действия ссылки и размер файла. Повторная отправка ссылки создаст новую задачу.
+
+## Получить разметку говорящих
+
+Для [диаризации по ссылке](/api-reference/diarization-polling-api/diarize-by-url) передайте `source_url` и `source_type` без `language`. Параметры [модели диаризации](/documentation/quick_start/diarization) укажите в строке запроса. Для получения интервалов речи используйте [статус задачи диаризации](/api-reference/diarization-polling-api/task-status).
