@@ -90,6 +90,7 @@
           {
             "group": "Transcribe OpenAI API",
             "pages": [
+              "api-reference/transcribe-openai-api/list-models",
               "api-reference/transcribe-openai-api/openai-transcribe"
             ]
           },
