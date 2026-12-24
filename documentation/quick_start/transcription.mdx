@@ -1,6 +1,6 @@
 ---
 title: 'Транскрибация и диаризация'
-description: 'Быстрый старт: отправка аудио и видео на транскрибацию, форматы ответа (json, verbose_json, text, srt, vtt) и раздельное распознавание стереофайлов через polling API.'
+description: 'Автовыбор модели по языку, отправка аудио и видео на транскрибацию, форматы ответа (json, verbose_json, text, srt, vtt) и раздельное распознавание стереофайлов через polling API.'
 ---
 
 Этот API предоставляет удобный способ для автоматической транскрибации и диаризации аудио через облако Palatine Speech.
@@ -23,7 +23,13 @@ description: 'Быстрый старт: отправка аудио и виде
 
 ### Транскрибация в формате OpenAI
 
-Для получения результата в структуре, совместимой с OpenAI API.
+Чтобы распознавать записи на разных языках, передайте `model="palatine_auto"` и оставьте `language` пустым.
+Сервис определит язык по началу записи и выберет одну модель на весь файл. Для уверенно
+распознанной русской речи он использует русскую модель, если она доступна. Для остальных языков,
+при неуверенном определении или с подсказкой `prompt` либо словарём `dictionary` используется универсальная модель.
+
+Если язык известен, передайте его [код](/documentation/technical_information/supported_languages) в `language`.
+Если в одной записи чередуются языки, можно сразу выбрать `palatine_large_highspeed`.
 
 <Tabs>
   <Tab title="Python">
@@ -38,7 +44,7 @@ client = OpenAI(
 with open("audio.mp3", "rb") as f:
     result = client.audio.transcriptions.create(
         file=f,
-        model="palatine_large_highspeed",
+        model="palatine_auto",
         # response_format="json" | "verbose_json" | "text" | "srt" | "vtt"
         # language="ru"  # опционально: указать язык аудио
         # prompt="Обсуждение сервиса Palatine Speech."  # опционально: подсказка
@@ -52,15 +58,19 @@ print(result)
 curl -X POST "https://api.palatine.ru/api/v1/audio/transcriptions" \
   -H "Authorization: Bearer <YOUR_TOKEN>" \
   -F "file=@audio.mp3" \
-  -F "model=palatine_large_highspeed"
+  -F "model=palatine_auto"
 ```
   </Tab>
 </Tabs>
 
-**Доступные модели:**
+[Список доступных моделей](/api-reference/transcribe-openai-api/list-models) возвращает `GET /api/v1/models`.
+Передайте значение `data[].id` в поле `model`. Запрос списка бесплатный.
+
 | Модель | Описание |
 |--------|----------|
-| `palatine_large_highspeed` | Высокая точность, рекомендуется по умолчанию |
+| `palatine_auto` | Автоматический выбор по языку записи |
+| `palatine_large_highspeed` | Универсальная модель высокой точности |
+| `palatine_large_ru_v1` | Только русская речь. При уверенном определении другого языка возможна ошибка `422` |
 | `palatine_small` | Быстрее, но менее точная |
 
 **Подсказка `prompt`.** Необязательный текст до 1000 символов: тема разговора,
