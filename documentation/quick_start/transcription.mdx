@@ -1,6 +1,6 @@
 ---
 title: 'Транскрибация и диаризация'
-description: 'Быстрый старт: отправка аудио и видео на транскрибацию, форматы ответа (json, verbose_json, text, srt, vtt) и раздельное распознавание стереофайлов через polling API.'
+description: 'Автовыбор модели по языку, отправка аудио и видео на транскрибацию, форматы ответа (json, verbose_json, text, srt, vtt) и раздельное распознавание стереофайлов через polling API.'
 ---
 
 Этот API предоставляет удобный способ для автоматической транскрибации и диаризации аудио через облако Palatine Speech.
@@ -23,7 +23,17 @@ description: 'Быстрый старт: отправка аудио и виде
 
 ### Транскрибация в формате OpenAI
 
-Для получения результата в структуре, совместимой с OpenAI API.
+Если язык записи заранее неизвестен, передайте `model="palatine_auto"` в запросе
+`POST /api/v1/audio/transcriptions` и опустите `language`. Сервис определит язык
+по началу записи и выберет одну модель для всего файла.
+
+Для уверенно распознанной русской речи сервис выберет русскую модель, если она
+доступна вашему аккаунту. В остальных случаях, а также при передаче подсказки
+`prompt` или словаря `dictionary`, сервис использует универсальную модель.
+
+- Если язык известен, передайте его [код](/documentation/technical_information/supported_languages) в `language`.
+- Если в одной записи чередуются языки, можно сразу выбрать `palatine_large_highspeed`.
+- Для распознавания в реальном времени используйте [Palatine Stream V2](/documentation/quick_start/streaming#palatine-stream-v2).
 
 <Tabs>
   <Tab title="Python">
@@ -38,10 +48,10 @@ client = OpenAI(
 with open("audio.mp3", "rb") as f:
     result = client.audio.transcriptions.create(
         file=f,
-        model="palatine_large_highspeed",
-        # response_format="json" | "verbose_json" | "text" | "srt" | "vtt"
-        # language="ru"  # опционально: указать язык аудио
-        # prompt="Обсуждение сервиса Palatine Speech."  # опционально: подсказка
+        model="palatine_auto",
+        # response_format="json",  # также доступны verbose_json, text, srt и vtt
+        # language="ru",  # если язык известен
+        # prompt="Обсуждение сервиса Palatine Speech.",  # если нужна подсказка
     )
 
 print(result)
@@ -52,15 +62,20 @@ print(result)
 curl -X POST "https://api.palatine.ru/api/v1/audio/transcriptions" \
   -H "Authorization: Bearer <YOUR_TOKEN>" \
   -F "file=@audio.mp3" \
-  -F "model=palatine_large_highspeed"
+  -F "model=palatine_auto"
 ```
   </Tab>
 </Tabs>
 
-**Доступные модели:**
+Чтобы узнать, какие модели доступны вашему аккаунту, запросите
+[список моделей](/api-reference/transcribe-openai-api/list-models) через `GET /api/v1/models`.
+Передайте выбранный `data[].id` в поле `model`. Запрос списка бесплатный.
+
 | Модель | Описание |
 |--------|----------|
-| `palatine_large_highspeed` | Высокая точность, рекомендуется по умолчанию |
+| `palatine_auto` | Автоматический выбор по языку записи |
+| `palatine_large_highspeed` | Универсальная модель высокой точности |
+| `palatine_large_ru_v1` | Только русская речь. При уверенном определении другого языка возможна ошибка `422` |
 | `palatine_small` | Быстрее, но менее точная |
 
 **Подсказка `prompt`.** Необязательный текст до 1000 символов: тема разговора,
