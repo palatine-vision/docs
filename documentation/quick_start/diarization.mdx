@@ -200,7 +200,11 @@ curl -X POST "https://api.palatine.ru/api/v1/audio/transcriptions" \
 ```
 
 <Note>
-Синхронная обработка текста с метками говорящих ограничена по длительности аудио
-(до 30 минут). Для более длинных записей используйте асинхронный
-`/api/v1/transcribe/do_transcribe`.
+При синхронной расшифровке с метками говорящих лимит для `auto` и
+`palatine_diarize` составляет **2 часа** в ускоренном режиме
+(`fast_inference=true`, включён по умолчанию).
+
+Для `palatine_diarize_multi` и при `fast_inference=false` действует лимит
+**30 минут**. Если запись длиннее, API вернёт ошибку `413`.
+Для таких записей используйте асинхронный метод `/api/v1/transcribe/do_transcribe`.
 </Note>
