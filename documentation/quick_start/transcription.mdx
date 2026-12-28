@@ -21,6 +21,27 @@ description: 'Быстрый старт: отправка аудио и виде
 
 ---
 
+### Как выбрать параметры расшифровки
+
+| Задача | Что передать |
+| --- | --- |
+| Сократить пропуски целых фраз на встречах и интервью | `model=palatine_large_highspeed` и `enhance_coverage=true` |
+| Подсказать написание имён, названий и терминов | [Словарь `dictionary`](/documentation/quick_start/dictionary) |
+| Отметить, кто произнёс каждую реплику | [Разметка говорящих `diarization_model=auto`](/documentation/quick_start/diarization) |
+| Расшифровать левый и правый каналы по отдельности | `multichannel=true` при загрузке стереофайла в `do_transcribe` |
+
+**Повышенная полнота расшифровки** полезна, если в тексте пропадает часть
+объяснения или договорённости. Режим выключен по умолчанию и доступен только
+для `palatine_large_highspeed`. Доплаты нет, но обработка может занять больше
+времени. Режим можно сочетать со словарём и разметкой говорящих.
+
+Укажите модель явно. В `do_transcribe` добавьте к адресу
+`?model=palatine_large_highspeed&enhance_coverage=true`. В `do_transcribe_by_url`
+передайте `"enhance_coverage": true` в JSON, а в `/audio/transcriptions` —
+`enhance_coverage=true` в форме.
+
+---
+
 ### Транскрибация в формате OpenAI
 
 Для получения результата в структуре, совместимой с OpenAI API.
@@ -69,32 +90,6 @@ curl -X POST "https://api.palatine.ru/api/v1/audio/transcriptions" \
 `prompt` и `dictionary` вместе передавать нельзя — вернётся `422`.
 
 Подробнее можно узнать в [документации OpenAI клиента](https://platform.openai.com/docs/api-reference/audio/createTranscription?lang=curl).
-
----
-
-### Повышенная полнота расшифровки
-
-Если в расшифровке встречи или интервью пропадают целые фразы, включите
-`enhance_coverage=true` для модели `palatine_large_highspeed`. Например, этот
-режим полезен, когда в протоколе важно сохранить объяснение участника встречи
-или условия договорённости.
-
-Режим помогает сократить пропуски речи, но не гарантирует, что в текст попадёт
-каждое слово. Если важно правильно записать имена или названия, можно также
-передать [словарь терминов](/documentation/quick_start/dictionary).
-
-По умолчанию режим выключен. Доплаты за него нет. Обработка может занять больше
-времени, поэтому для быстрого черновика можно оставить обычные настройки.
-
-Передайте параметр вместе с моделью при отправке записи.
-
-| Метод | Где указать параметр |
-| --- | --- |
-| `POST /api/v1/transcribe/do_transcribe` | В строке запроса, например `?model=palatine_large_highspeed&enhance_coverage=true` |
-| `POST /api/v1/transcribe/do_transcribe_by_url` | В теле JSON добавьте `"enhance_coverage": true` |
-| `POST /api/v1/audio/transcriptions` | В поле формы `enhance_coverage` передайте `true` |
-
-Формат результата и порядок получения расшифровки остаются прежними.
 
 ---
 
