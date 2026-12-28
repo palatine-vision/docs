@@ -1,6 +1,6 @@
 ---
 title: 'Транскрибация и диаризация'
-description: 'Быстрый старт: отправка аудио и видео на транскрибацию, форматы ответа (json, verbose_json, text, srt, vtt) и раздельное распознавание стереофайлов через polling API.'
+description: 'Как отправить запись на транскрибацию, сократить пропуски фраз с enhance_coverage, разделить стереоканалы и получить результат в нужном формате.'
 ---
 
 Этот API предоставляет удобный способ для автоматической транскрибации и диаризации аудио через облако Palatine Speech.
@@ -18,6 +18,112 @@ description: 'Быстрый старт: отправка аудио и виде
   <Step title="Скачивание результата (если нужен файл)">`GET /download_as_file/{task_id}` — экспорт в SRT, VTT, CSV, XLSX</Step>
   <Step title="Завершение">`POST /task_done/{task_id}` — удалите задачу после сохранения результата</Step>
 </Steps>
+
+---
+
+### Как выбрать параметры расшифровки
+
+| Задача | Что передать |
+| --- | --- |
+| Подсказать написание имён, названий и терминов | `dictionary` со списком терминов |
+| Отметить, кто произнёс каждую реплику | `diarization_model=auto` |
+| Получить отдельную расшифровку каждого стереоканала | `multichannel=true` |
+| Сократить пропуски целых фраз на встречах и интервью | `model=palatine_large_highspeed` и `enhance_coverage=true` |
+
+**При загрузке файла через `do_transcribe`** указывайте `model`, `diarization_model`,
+`multichannel` и `enhance_coverage` в адресе запроса после `?`. В полях формы
+(`-F`) эти параметры игнорируются, даже если API вернул `task_id`.
+Для `dictionary` подходит любой из этих двух способов.
+
+#### Словарь терминов
+
+Передайте названия так, как они должны выглядеть в тексте, например
+`-F 'dictionary=Palatine Speech,Екатерина'`. В [словаре](/documentation/quick_start/dictionary)
+может быть до 40 терминов, до 50 символов в каждом и до 300 символов суммарно.
+При превышении лимитов или при `fast_inference=false` API вернёт `422`.
+На `/audio/transcriptions` одновременная передача `dictionary` и `prompt` также
+приведёт к `422`. Оставьте один из них.
+
+#### Разметка говорящих
+
+Если голоса записаны вместе, укажите `diarization_model=auto`. В расшифровке
+появятся метки говорящих. Для записи по ссылке через `do_transcribe_by_url`
+эта опция недоступна. Чтобы получить метки, загрузите файл напрямую.
+
+Режим `auto` поддерживает до 8 говорящих. Если указать `max_speakers` больше 8,
+API вернёт `422`. Для большего числа участников выберите [`palatine_diarize_multi`](/documentation/quick_start/diarization).
+
+#### Разделение стереоканалов
+
+Если собеседники записаны на разных каналах, передайте `multichannel=true`
+в `do_transcribe`. Другие методы разделение каналов не поддерживают.
+Вы получите [две задачи](#раздельное-распознавание-стереофайла),
+по одной на канал. Каждый канал оплачивается отдельно. Первая аудиодорожка
+должна содержать ровно два канала, иначе API вернёт `422`. Для монофайла уберите `multichannel`.
+
+#### Повышенная полнота расшифровки
+
+Если в расшифровке встречи или интервью пропадают целые фразы, включите
+`enhance_coverage=true`. Это полезно, например, когда в протоколе важно сохранить
+и срок выполнения задачи, и условия, от которых он зависит.
+
+**Режим работает только с `model=palatine_large_highspeed`.** Укажите модель явно.
+По умолчанию режим выключен (`false`). Доплаты нет, но обработка может занять
+больше времени. Можно одновременно использовать словарь и разметку говорящих.
+
+- `403 feature_disabled` — режим недоступен для аккаунта. Чтобы получить обычную
+  расшифровку, уберите `enhance_coverage`.
+- `422` — если режим доступен, но вы передали `enhance_coverage=true` с
+  `model=palatine_small`, выберите `palatine_large_highspeed` или отключите режим.
+
+#### Как передать `enhance_coverage` в разных запросах
+
+| Запрос | Где передать `model` и `enhance_coverage` | Что вернёт API |
+| --- | --- | --- |
+| Загрузка файла · `POST /api/v1/transcribe/do_transcribe` | В строке запроса после `?` | `task_id` или две задачи при `multichannel=true` |
+| [Запись по ссылке](/documentation/quick_start/media_links) · `POST /api/v1/transcribe/do_transcribe_by_url` | В теле JSON вместе с `source_url` | `task_id` |
+| Синхронная загрузка · `POST /api/v1/audio/transcriptions` | В полях формы `multipart/form-data` вместе с файлом | Готовую расшифровку |
+
+#### Примеры запросов с повышенной полнотой
+
+Задайте переменную окружения `PALATINE_API_KEY` со своим [ключом API](https://speech.palatine.ru/dashboard/api-keys).
+Замените `meeting.mp3` на путь к записи или укажите доступную сервису HTTPS-ссылку на файл.
+
+<Tabs>
+  <Tab title="Файл">
+```bash
+curl -sS 'https://api.palatine.ru/api/v1/transcribe/do_transcribe?model=palatine_large_highspeed&enhance_coverage=true' \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+  -F 'file=@meeting.mp3'
+```
+  </Tab>
+  <Tab title="Ссылка">
+```bash
+curl -sS 'https://api.palatine.ru/api/v1/transcribe/do_transcribe_by_url' \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "source_url": "https://example.com/meeting.mp3",
+    "model": "palatine_large_highspeed",
+    "enhance_coverage": true
+  }'
+```
+  </Tab>
+  <Tab title="Синхронный запрос">
+```bash
+curl -sS 'https://api.palatine.ru/api/v1/audio/transcriptions' \
+  -H "Authorization: Bearer ${PALATINE_API_KEY}" \
+  -F 'file=@meeting.mp3' \
+  -F 'model=palatine_large_highspeed' \
+  -F 'enhance_coverage=true'
+```
+  </Tab>
+</Tabs>
+
+Если получили `task_id`, проверяйте статус через
+`GET /api/v1/transcribe/task_status/{task_id}`.
+В этих примерах при статусе `success` текст находится в поле `data.text`.
+В синхронном примере текст приходит сразу в поле `text`.
 
 ---
 
